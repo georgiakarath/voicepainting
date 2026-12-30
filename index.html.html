@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vox Studio — Φωνή σε Ζωγραφική &amp; Video</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background:
+        linear-gradient(rgba(245, 239, 242, 0.88), rgba(245, 239, 242, 0.92)),
+        url("fonto_2.jpg") center / cover fixed no-repeat;
+      color: #24192b;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 18px;
+      gap: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #24192b;
+    }
+    .panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      justify-content: center;
+      background: rgba(245, 239, 242, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(36, 25, 43, 0.14);
+      padding: 12px 16px;
+      border-radius: 14px;
+      max-width: 1220px;
+      width: 100%;
+    }
+    button, .file-label {
+      background: #a42c7e;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    button:hover:not(:disabled), .file-label:hover {
+      opacity: 0.92;
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.secondary {
+      background: #F5EFF2;
+      color: #24192b;
+      border: 1px solid rgba(36, 25, 43, 0.22);
+    }
+    button.mic {
+      background: #1b7a5a;
+    }
+    button.mic.active {
+      background: #b71c1c;
+    }
+    button.rec {
+      background: #c62828;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    select {
+      background: #F5EFF2;
+      color: #24192b;
+      border: 1px solid rgba(36, 25, 43, 0.24);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.9rem;
+      max-width: 280px;
+    }
+    label.slider {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: #24192b;
+    }
+    .meter-wrap {
+      width: 110px;
+      height: 10px;
+      background: rgba(36, 25, 43, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(36, 25, 43, 0.18);
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #1b7a5a, #a42c7e, #c62828);
+      transition: width 0.06s linear;
+    }
+    .status {
+      font-size: 0.88rem;
+      color: #6b1d54;
+      min-width: 230px;
+      text-align: center;
+      font-weight: 600;
+    }
+    .canvas-wrap {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+    canvas {
+      width: min(92vw, 760px);
+      height: auto;
+      aspect-ratio: 16 / 10;
+      background: url("fonto_2.jpg") center / cover no-repeat;
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(36, 25, 43, 0.16);
+      border: 1px solid rgba(36, 25, 43, 0.16);
+    }
+  </style>
+</head>
+<body>
+  <h1>Vox Studio — Η φωνή σου σε ζωγραφική &amp; video</h1>
+
+  <div class="panel">
+    <label class="file-label" for="audioFile">Επιλογή ήχου (MP3/WAV/M4A)</label>
+    <input id="audioFile" type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a" />
+    <button id="micBtn" class="mic" type="button">Mic Live</button>
+    <button id="playBtn" type="button" disabled>Play</button>
+    <button id="pauseBtn" class="secondary" type="button" disabled>Pause</button>
+    <button id="resetBtn" class="secondary" type="button">Restart</button>
+    <button id="renderFullBtn" class="secondary" type="button" disabled>Render Full</button>
+    <button id="recordVideoBtn" class="rec" type="button" disabled>Export Video</button>
+    <button id="exportBtn" class="secondary" type="button">Export PNG</button>
+    <div class="meter-wrap" title="Στάθμη μικροφώνου / ήχου">
+      <div id="meterFill" class="meter-fill"></div>
+    </div>
+    <span id="status" class="status">Φόρτωσε ήχο ή άνοιξε μικρόφωνο</span>
+  </div>
+
+  <div class="panel">
+    <label class="slider">Μικρόφωνο
+      <select id="micSelect">
+        <option value="">Προεπιλεγμένο μικρόφωνο</option>
+      </select>
+    </label>
+    <button id="refreshMicsBtn" class="secondary" type="button">Ανανέωση Mic</button>
+    <label class="slider">Παλέτα
+      <select id="paletteSelect">
+        <option value="fonto">Fonto (20 χρώματα από τη φωτογραφία)</option>
+        <option value="spectrum">Πλήρες Φάσμα (24 χρώματα)</option>
+        <option value="expressive">Φούξια / Λιλά / Κόκκινο (20 χρώματα)</option>
+        <option value="nihonga">Nihonga Ορυκτά (20 χρώματα)</option>
+        <option value="ink">Μελάνι &amp; Ώχρα (20 χρώματα)</option>
+      </select>
+    </label>
+    <label class="slider">Ένταση πινελιάς
+      <input id="gainBrush" type="range" min="0.5" max="2.4" step="0.1" value="1.2">
+    </label>
+    <label class="slider">Πυκνότητα
+      <input id="density" type="range" min="1" max="5" step="1" value="3">
+    </label>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="canvas" width="1600" height="1000"></canvas>
+  </div>
+
+  <audio id="audioEl" crossorigin="anonymous" preload="auto"></audio>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const fileInput = document.getElementById('audioFile');
+    const micBtn = document.getElementById('micBtn');
+    const micSelect = document.getElementById('micSelect');
+    const refreshMicsBtn = document.getElementById('refreshMicsBtn');
+    const playBtn = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const renderFullBtn = document.getElementById('renderFullBtn');
+    const recordVideoBtn = document.getElementById('recordVideoBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const meterFill = document.getElementById('meterFill');
+    const paletteSelect = document.getElementById('paletteSelect');
+    const gainBrush = document.getElementById('gainBrush');
+    const densityInput = document.getElementById('density');
+    const statusEl = document.getElementById('status');
+    const audioEl = document.getElementById('audioEl');
+
+    const PALETTES = {
+      fonto: [
+        [205, 62, 66], [192, 60, 58], [168, 56, 48], [150, 62, 46], [132, 54, 44],
+        [52,  88, 60], [42,  92, 56], [30,  94, 54], [20,  92, 52], [12,  88, 52],
+        [2,   86, 52], [352, 88, 50], [342, 92, 46], [332, 90, 56], [322, 86, 62],
+        [312, 80, 64], [294, 70, 64], [268, 56, 58], [228, 48, 54], [38,  76, 78]
+      ],
+      spectrum: [
+        [0, 86, 52], [15, 90, 54], [30, 92, 54], [45, 92, 56], [60, 88, 54], [78, 72, 52],
+        [102, 64, 48], [126, 60, 46], [150, 62, 46], [172, 68, 48], [188, 76, 50], [204, 80, 54],
+        [218, 82, 56], [234, 78, 58], [250, 74, 58], [268, 76, 58], [284, 78, 58], [300, 80, 56],
+        [314, 84, 56], [326, 88, 56], [336, 90, 52], [346, 92, 48], [354, 88, 44], [36, 68, 76]
+      ],
+      expressive: [
+        [248, 52, 58], [260, 62, 62], [272, 68, 60], [284, 74, 58], [296, 78, 56],
+        [306, 84, 56], [316, 88, 56], [324, 92, 58], [332, 92, 54], [338, 94, 50],
+        [344, 90, 48], [350, 88, 50], [356, 86, 52], [4,   84, 54], [14,  82, 56],
+        [28,  78, 62], [326, 70, 74], [300, 58, 72], [278, 52, 38], [340, 96, 36]
+      ],
+      nihonga: [
+        [232, 52, 38], [222, 58, 44], [212, 64, 50], [202, 68, 54], [192, 66, 54],
+        [182, 62, 50], [170, 58, 48], [158, 54, 46], [144, 48, 46], [128, 42, 48],
+        [110, 38, 52], [90,  40, 56], [70,  46, 58], [52,  62, 60], [42,  70, 58],
+        [32,  64, 50], [22,  54, 42], [12,  48, 36], [204, 34, 72], [46,  42, 78]
+      ],
+      ink: [
+        [24, 22, 12], [26, 26, 16], [28, 30, 20], [30, 34, 24], [26, 40, 28],
+        [24, 46, 32], [28, 52, 36], [32, 58, 42], [36, 64, 48], [40, 68, 54],
+        [42, 58, 62], [44, 48, 70], [18, 48, 34], [12, 52, 38], [352, 46, 36],
+        [214, 28, 32], [206, 24, 42], [30, 20, 52], [36, 32, 76], [20, 18, 22]
+      ]
+    };
+
+    const bgImg = new Image();
+    bgImg.src = 'fonto_2.jpg';
+    bgImg.onload = () => {
+      if (!isPlaying && !isMicActive && !currentFileName) clearCanvas();
+    };
+
+    let objectUrl = null;
+    let currentFileName = '';
+    let currentSeed = Date.now() >>> 0;
+
+    let audioCtx = null;
+    let mediaSource = null;
+    let fileAnalyser = null;
+    let fileDest = null;
+
+    let micStream = null;
+    let micSource = null;
+    let micAnalyser = null;
+    let micDest = null;
+
+    let rafId = null;
+    let isPlaying = false;
+    let isMicActive = false;
+    let micStartTime = 0;
+    let micCursor = 0.08;
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+
+    let decodedBuffer = null;
+    let decodedFrames = [];
+
+    function isMicEnvironmentAllowed() {
+      const host = location.hostname;
+      return window.isSecureContext || host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function seedFromString(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function drawBackgroundCover() {
+      if (!bgImg.complete || bgImg.naturalWidth === 0) {
+        ctx.fillStyle = '#F5EFF2';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const iw = bgImg.naturalWidth;
+      const ih = bgImg.naturalHeight;
+      const scale = Math.max(cw / iw, ch / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      const dx = (cw - dw) * 0.5;
+      const dy = (ch - dh) * 0.5;
+      ctx.drawImage(bgImg, dx, dy, dw, dh);
+
+      ctx.fillStyle = 'rgba(245, 239, 242, 0.14)';
+      ctx.fillRect(0, 0, cw, ch);
+    }
+
+    function clearCanvas() {
+      ctx.globalCompositeOperation = 'source-over';
+      drawBackgroundCover();
+
+      const rng = mulberry32(currentSeed ^ 0x9e3779b9);
+      ctx.fillStyle = 'rgba(80, 55, 40, 0.025)';
+      for (let i = 0; i < 400; i++) {
+        ctx.fillRect(rng() * canvas.width, rng() * canvas.height, 2 + rng() * 6, 1 + rng() * 2);
+      }
+      micCursor = 0.08;
+    }
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    function ensureFileAudioGraph() {
+      ensureAudioCtx();
+      if (!mediaSource) {
+        mediaSource = audioCtx.createMediaElementSource(audioEl);
+        fileAnalyser = audioCtx.createAnalyser();
+        fileAnalyser.fftSize = 2048;
+        fileAnalyser.smoothingTimeConstant = 0.65;
+        fileDest = audioCtx.createMediaStreamDestination();
+
+        mediaSource.connect(fileAnalyser);
+        fileAnalyser.connect(audioCtx.destination);
+        fileAnalyser.connect(fileDest);
+      }
+    }
+
+    async function refreshMicDevices() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter(d => d.kind === 'audioinput');
+        const prev = micSelect.value;
+        micSelect.innerHTML = '<option value="">Προεπιλεγμένο μικρόφωνο</option>';
+        inputs.forEach((dev, i) => {
+          const opt = document.createElement('option');
+          opt.value = dev.deviceId;
+          opt.textContent = dev.label || `Μικρόφωνο ${i + 1}`;
+          micSelect.appendChild(opt);
+        });
+        if (prev && inputs.some(d => d.deviceId === prev)) {
+          micSelect.value = prev;
+        }
+      } catch (err) {
+        console.warn('enumerateDevices failed:', err);
+      }
+    }
+
+    function drawGesture(progress, rmsN, centN, lowRatio, highRatio, zcr, rng) {
+      const gain = Number(gainBrush.value);
+      const palette = PALETTES[paletteSelect.value] || PALETTES.fonto;
+      const idx = Math.min(palette.length - 1, Math.floor(centN * palette.length));
+      const [baseHue, baseSat, baseLight] = palette[idx];
+
+      const isInk = paletteSelect.value === 'ink';
+      const hue = (baseHue + (rng() - 0.5) * 14 + 360) % 360;
+      const sat = isInk
+        ? Math.min(55, baseSat * 0.6 + rmsN * 28)
+        : Math.max(20, Math.min(96, baseSat + (rmsN - 0.4) * 28 + highRatio * 14));
+      const light = isInk
+        ? Math.max(10, Math.min(68, baseLight - rmsN * 24))
+        : Math.max(16, Math.min(78, baseLight - lowRatio * 14 - rmsN * 10));
+      const alpha = 0.18 + rmsN * 0.38;
+
+      const x = (0.08 + progress * 0.84 + (rng() - 0.5) * 0.05) * canvas.width;
+      const y = (0.84 - centN * 0.68 + (rng() - 0.5) * 0.09) * canvas.height;
+      const len = (28 + rmsN * 170) * gain;
+      const thick = (4 + rmsN * 38 + lowRatio * 14) * gain;
+      const angle = (zcr * 5.2 - 0.5) + Math.sin(progress * Math.PI * 2) * 0.35;
+      const curve = (rng() - 0.5) * thick * 1.4;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.strokeStyle = `hsla(${hue.toFixed(1)}, ${sat.toFixed(1)}%, ${light.toFixed(1)}%, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = thick;
+      ctx.lineCap = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.5, 0);
+      ctx.quadraticCurveTo(0, curve, len * 0.5, 0);
+      ctx.stroke();
+
+      if (rmsN > 0.48 || highRatio > 0.42) {
+        const count = rmsN > 0.72 ? 4 : 2;
+        ctx.fillStyle = `rgba(30, 18, 28, ${(rmsN * 0.3).toFixed(3)})`;
+        for (let i = 0; i < count; i++) {
+          const dx = (rng() - 0.5) * len * 0.9;
+          const dy = (rng() - 0.5) * thick * 1.9;
+          const r = 1.5 + rng() * 5;
+          ctx.beginPath();
+          ctx.arc(dx, dy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function liveLoop() {
+      if (!isPlaying && !isMicActive) return;
+
+      const activeAnalyser = isMicActive ? micAnalyser : fileAnalyser;
+      const density = Number(densityInput.value);
+
+      if (activeAnalyser) {
+        const freqBuf = new Uint8Array(activeAnalyser.frequencyBinCount);
+        const timeBuf = new Uint8Array(activeAnalyser.fftSize);
+        activeAnalyser.getByteFrequencyData(freqBuf);
+        activeAnalyser.getByteTimeDomainData(timeBuf);
+
+        let sumSq = 0;
+        let zc = 0;
+        for (let i = 0; i < timeBuf.length; i++) {
+          const v = (timeBuf[i] - 128) / 128;
+          sumSq += v * v;
+          if (i > 0) {
+            const p = (timeBuf[i - 1] - 128) / 128;
+            if ((p >= 0 && v < 0) || (p < 0 && v >= 0)) zc++;
+          }
+        }
+        const rms = Math.sqrt(sumSq / timeBuf.length);
+        const rmsN = Math.min(1, rms * (isMicActive ? 4.8 : 2.8));
+        meterFill.style.width = `${Math.round(rmsN * 100)}%`;
+
+        const zcr = zc / timeBuf.length;
+        let low = 0, mid = 0, high = 0, magSum = 0, centNum = 0;
+        const binCount = freqBuf.length;
+        for (let k = 1; k < binCount; k++) {
+          const mag = freqBuf[k];
+          magSum += mag;
+          centNum += k * mag;
+          if (k < binCount * 0.12) low += mag;
+          else if (k < binCount * 0.45) mid += mag;
+          else high += mag;
+        }
+        const centN = magSum > 0 ? Math.min(1, (centNum / magSum) / (binCount * 0.45)) : 0.3;
+        const total = low + mid + high + 1;
+
+        const threshold = isMicActive ? 0.03 : 0.04;
+        if (rmsN > threshold) {
+          let progress;
+          let seedTick;
+          if (isMicActive) {
+            micCursor += 0.0045 + rmsN * 0.006;
+            if (micCursor > 0.92) micCursor = 0.08;
+            progress = micCursor;
+            seedTick = Math.floor((performance.now() - micStartTime) / 40);
+          } else {
+            const duration = audioEl.duration || 1;
+            const current = audioEl.currentTime || 0;
+            progress = Math.min(1, Math.max(0, current / duration));
+            seedTick = Math.floor(current * 100);
+          }
+
+          const frameRng = mulberry32(currentSeed + seedTick);
+          for (let d = 0; d < Math.max(1, Math.floor(density / 2)); d++) {
+            drawGesture(progress, rmsN, centN, low / total, high / total, zcr, frameRng);
+          }
+        }
+      }
+
+      if (isMicActive) {
+        const elapsed = ((performance.now() - micStartTime) / 1000).toFixed(1);
+        statusEl.textContent = (isRecording ? '● REC MIC ' : '🎙️ MIC ') + `${elapsed}s`;
+      } else {
+        const duration = audioEl.duration || 1;
+        const current = audioEl.currentTime || 0;
+        statusEl.textContent = (isRecording ? '● REC ' : '') + `${current.toFixed(1)}s / ${duration.toFixed(1)}s`;
+      }
+
+      rafId = requestAnimationFrame(liveLoop);
+    }
+
+    function stopMic() {
+      isMicActive = false;
+      meterFill.style.width = '0%';
+      micBtn.textContent = 'Mic Live';
+      micBtn.classList.remove('active');
+      if (micSource) {
+        try { micSource.disconnect(); } catch {}
+        micSource = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (rafId) cancelAnimationFrame(rafId);
+    }
+
+    async function startMic() {
+      statusEl.textContent = 'Ζητώ άδεια μικροφώνου...';
+
+      if (!isMicEnvironmentAllowed()) {
+        statusEl.textContent = 'file:// μπλοκαρισμένο — άνοιξε σε localhost ή https';
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = 'Ο browser δεν υποστηρίζει μικρόφωνο εδώ';
+        return;
+      }
+
+      if (isRecording) stopVideoRecording();
+      audioEl.pause();
+      isPlaying = false;
+      playBtn.disabled = !currentFileName;
+      pauseBtn.disabled = true;
+
+      const selectedId = micSelect.value;
+      const baseConstraints = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      };
+      const constraints = selectedId
+        ? { audio: { deviceId: { exact: selectedId }, ...baseConstraints } }
+        : { audio: baseConstraints };
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (err) {
+        if (selectedId) {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: baseConstraints });
+        } else {
+          throw err;
+        }
+      }
+
+      await refreshMicDevices();
+
+      ensureAudioCtx();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+      micSource = audioCtx.createMediaStreamSource(micStream);
+      micAnalyser = audioCtx.createAnalyser();
+      micAnalyser.fftSize = 2048;
+      micAnalyser.smoothingTimeConstant = 0.65;
+      micDest = audioCtx.createMediaStreamDestination();
+
+      micSource.connect(micAnalyser);
+      micSource.connect(micDest);
+
+      currentSeed = (Date.now() ^ 0x517cc1b7) >>> 0;
+      clearCanvas();
+
+      isMicActive = true;
+      micStartTime = performance.now();
+      micBtn.textContent = 'Stop Mic';
+      micBtn.classList.add('active');
+      recordVideoBtn.disabled = false;
+      liveLoop();
+    }
+
+    function analyzeDecodedBuffer(buffer) {
+      const ch = buffer.getChannelData(0);
+      const frameSize = 2048;
+      const hop = 1024;
+      const frames = [];
+      for (let start = 0; start + frameSize <= ch.length; start += hop) {
+        let sumSq = 0, zc = 0, wSum = 0, mSum = 0;
+        for (let i = 0; i < frameSize; i++) {
+          const s = ch[start + i];
+          sumSq += s * s;
+          if (i > 0) {
+            const p = ch[start + i - 1];
+            if ((p >= 0 && s < 0) || (p < 0 && s >= 0)) zc++;
+          }
+          const m = Math.abs(s);
+          wSum += (i / frameSize) * m;
+          mSum += m;
+        }
+        frames.push({
+          rms: Math.sqrt(sumSq / frameSize),
+          zcr: zc / frameSize,
+          cent: mSum > 0 ? wSum / mSum : 0.3
+        });
+      }
+      return frames;
+    }
+
+    function renderFullDeterministic() {
+      clearCanvas();
+      const rng = mulberry32(currentSeed);
+      const density = Number(densityInput.value);
+
+      if (decodedFrames.length > 0) {
+        const maxRms = Math.max(...decodedFrames.map(f => f.rms), 0.001);
+        const step = Math.max(1, 6 - density);
+        for (let i = 0; i < decodedFrames.length; i += step) {
+          const f = decodedFrames[i];
+          const progress = i / Math.max(1, decodedFrames.length - 1);
+          const rmsN = Math.min(1, f.rms / maxRms);
+          if (rmsN < 0.03) continue;
+          const centN = Math.min(1, Math.max(0, f.cent * 1.4));
+          drawGesture(progress, rmsN, centN, 0.35, 0.3, f.zcr, rng);
+        }
+        statusEl.textContent = 'Ολοκληρωμένο Render';
+      } else {
+        const dur = audioEl.duration || 12;
+        const total = Math.max(30, Math.floor(dur * (3 + density * 2)));
+        for (let i = 0; i < total; i++) {
+          const progress = i / total;
+          const rmsN = 0.25 + 0.7 * Math.abs(Math.sin(progress * Math.PI * 6 + rng()));
+          const centN = rng();
+          drawGesture(progress, rmsN, centN, rng(), rng(), rng() * 0.15, rng);
+        }
+        statusEl.textContent = 'Ολοκληρωμένο Render (preview)';
+      }
+    }
+
+    function pickSupportedMimeType() {
+      const types = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      return types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+    }
+
+    function stopVideoRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      isRecording = false;
+      recordVideoBtn.textContent = 'Export Video';
+    }
+
+    async function startVideoRecording() {
+      try {
+        ensureAudioCtx();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        const canvasStream = canvas.captureStream(30);
+        let audioTracks = [];
+
+        if (isMicActive && micDest) {
+          audioTracks = micDest.stream.getAudioTracks();
+        } else if (currentFileName) {
+          ensureFileAudioGraph();
+          audioEl.pause();
+          audioEl.currentTime = 0;
+          clearCanvas();
+          audioTracks = fileDest ? fileDest.stream.getAudioTracks() : [];
+        }
+
+        const combinedStream = new MediaStream([
+          ...canvasStream.getVideoTracks(),
+          ...audioTracks
+        ]);
+
+        recordedChunks = [];
+        const mimeType = pickSupportedMimeType();
+        mediaRecorder = mimeType
+          ? new MediaRecorder(combinedStream, { mimeType })
+          : new MediaRecorder(combinedStream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: mimeType || 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const prefix = isMicActive ? 'mic' : (currentFileName ? currentFileName.replace(/\.[^.]+$/, '') : 'art');
+          a.download = `vox-video-${prefix}.webm`;
+          a.href = url;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          statusEl.textContent = 'Το video εξήχθη!';
+        };
+
+        isRecording = true;
+        recordVideoBtn.textContent = 'Stop & Save Video';
+        mediaRecorder.start(200);
+
+        if (!isMicActive && currentFileName) {
+          await audioEl.play();
+          isPlaying = true;
+          playBtn.disabled = true;
+          pauseBtn.disabled = false;
+          liveLoop();
+        }
+      } catch (err) {
+        console.error('Video export error:', err);
+        isRecording = false;
+        recordVideoBtn.textContent = 'Export Video';
+        statusEl.textContent = 'Σφάλμα εξαγωγής video';
+      }
+    }
+
+    refreshMicsBtn.addEventListener('click', refreshMicDevices);
+
+    micBtn.addEventListener('click', async () => {
+      if (isMicActive) {
+        if (isRecording) stopVideoRecording();
+        stopMic();
+        recordVideoBtn.disabled = !currentFileName;
+        statusEl.textContent = 'Το μικρόφωνο έκλεισε';
+      } else {
+        try {
+          await startMic();
+        } catch (err) {
+          console.error('Mic error:', err);
+          if (err && err.name === 'NotAllowedError') {
+            statusEl.textContent = 'Απορρίφθηκε η άδεια μικροφώνου';
+          } else if (err && err.name === 'NotFoundError') {
+            statusEl.textContent = 'Δεν βρέθηκε μικρόφωνο συσκευής';
+          } else if (err && err.name === 'NotReadableError') {
+            statusEl.textContent = 'Το μικρόφωνο χρησιμοποιείται αλλού';
+          } else {
+            statusEl.textContent = `Mic error: ${err?.name || err?.message || 'άγνωστο'}`;
+          }
+        }
+      }
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      if (isRecording) stopVideoRecording();
+      if (isMicActive) stopMic();
+      if (rafId) cancelAnimationFrame(rafId);
+      isPlaying = false;
+      audioEl.pause();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+      currentFileName = file.name;
+      currentSeed = seedFromString(`${file.name}|${file.size}`);
+      objectUrl = URL.createObjectURL(file);
+      audioEl.src = objectUrl;
+      audioEl.load();
+
+      decodedBuffer = null;
+      decodedFrames = [];
+      clearCanvas();
+
+      playBtn.disabled = false;
+      pauseBtn.disabled = true;
+      renderFullBtn.disabled = false;
+      recordVideoBtn.disabled = false;
+      statusEl.textContent = `Έτοιμο: ${file.name.slice(0, 22)}`;
+
+      try {
+        const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const arr = await file.arrayBuffer();
+        decodedBuffer = await new Promise((resolve, reject) => {
+          tmpCtx.decodeAudioData(arr.slice(0), resolve, reject);
+        });
+        decodedFrames = analyzeDecodedBuffer(decodedBuffer);
+        await tmpCtx.close();
